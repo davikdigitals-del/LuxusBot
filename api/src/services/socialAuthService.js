@@ -20,6 +20,13 @@ const PROVIDERS = {
   },
 };
 
+export class SocialAuthError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'SocialAuthError';
+  }
+}
+
 const providerConfig = (provider) => {
   const definition = PROVIDERS[provider];
   if (!definition) throw new Error('Unsupported sign-in provider');
@@ -141,16 +148,16 @@ class SocialAuthService {
 
   verifyTicket(ticket, purpose) {
     if (typeof ticket !== 'string' || ticket.length > 8192) {
-      throw new Error('A valid social sign-in ticket is required');
+      throw new SocialAuthError('A valid social sign-in ticket is required');
     }
     let payload;
     try {
       payload = jwt.verify(ticket, config.jwtSecret, { algorithms: ['HS256'] });
     } catch {
-      throw new Error('Social sign-in expired. Please try again.');
+      throw new SocialAuthError('Social sign-in expired. Please try again.');
     }
     if (payload.purpose !== purpose || !payload.profile) {
-      throw new Error('Invalid social sign-in ticket');
+      throw new SocialAuthError('Invalid social sign-in ticket');
     }
     return payload.profile;
   }
@@ -158,7 +165,7 @@ class SocialAuthService {
   async completeLogin(ticket, ipAddress, userAgent) {
     const profile = this.verifyTicket(ticket, 'social-oauth');
     if (!PROVIDERS[profile.provider] || !profile.providerId || !profile.email) {
-      throw new Error('Invalid social sign-in profile');
+      throw new SocialAuthError('Invalid social sign-in profile');
     }
 
     const { idField } = PROVIDERS[profile.provider];
@@ -177,15 +184,15 @@ class SocialAuthService {
         };
       }
       if (!user.emailVerified) {
-        throw new Error('Verify this email address before linking a social sign-in method');
+        throw new SocialAuthError('Verify this email address before linking a social sign-in method');
       }
       if (user[idField] && user[idField] !== profile.providerId) {
-        throw new Error(`This email is linked to a different ${profile.provider} account`);
+        throw new SocialAuthError(`This email is linked to a different ${profile.provider} account`);
       }
       user[idField] = profile.providerId;
       user.emailVerified = true;
     }
-    if (user.status !== 'active') throw new Error('This account is not active');
+    if (user.status !== 'active') throw new SocialAuthError('This account is not active');
 
     user.lastLogin = new Date();
     user.lastLoginIp = ipAddress;
@@ -224,7 +231,7 @@ class SocialAuthService {
       !profile.email ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(profile.email)
     ) {
-      throw new Error('Invalid social signup ticket');
+      throw new SocialAuthError('Invalid social signup ticket');
     }
     return profile;
   }

@@ -2,7 +2,7 @@ import express from 'express';
 import { User, Business } from '../models/index.js';
 import authService from '../services/authService.js';
 import googleAuthService from '../services/googleAuthService.js';
-import socialAuthService from '../services/socialAuthService.js';
+import socialAuthService, { SocialAuthError } from '../services/socialAuthService.js';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
 import { authLimiters } from '../middleware/rateLimit.js';
 import logger from '../utils/logger.js';
@@ -236,8 +236,18 @@ router.post('/social/complete', authLimiters.login, async (req, res) => {
     );
     res.json({ success: true, ...result });
   } catch (error) {
-    logger.warn('Social sign-in failed:', error.message);
-    res.status(401).json({ success: false, error: 'Social sign-in failed or expired. Please try again.' });
+    const isAuthError = error instanceof SocialAuthError;
+    if (isAuthError) {
+      logger.warn('Social sign-in rejected:', error.message);
+    } else {
+      logger.error('Social sign-in service failed:', error);
+    }
+    res.status(isAuthError ? 401 : 500).json({
+      success: false,
+      error: isAuthError
+        ? 'Social sign-in failed or expired. Please try again.'
+        : 'Social sign-in is temporarily unavailable. Please try again.',
+    });
   }
 });
 
