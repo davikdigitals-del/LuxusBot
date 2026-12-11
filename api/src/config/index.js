@@ -302,6 +302,7 @@ const buildConfig = () => {
       user: process.env.EMAIL_SMTP_USER,
       password: process.env.EMAIL_SMTP_PASSWORD,
       from: process.env.EMAIL_FROM,
+      resendApiKey: process.env.RESEND_API_KEY,
       googleClientId: process.env.GMAIL_API_CLIENT_ID,
       googleClientSecret: process.env.GMAIL_API_CLIENT_SECRET,
       googleRefreshToken: process.env.GMAIL_API_REFRESH_TOKEN,

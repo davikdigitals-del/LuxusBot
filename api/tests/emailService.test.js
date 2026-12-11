@@ -15,6 +15,55 @@ const gmailApiEmailConfig = {
   googleRefreshToken: 'refresh-token',
 };
 
+const resendEmailConfig = {
+  provider: 'resend',
+  from: 'Luxus Bot <noreply@example.com>',
+  resendApiKey: 're_test-key',
+};
+
+test('Resend API sends password reset email with configured sender and text/HTML content', async () => {
+  let call;
+  const service = new EmailService({
+    email: resendEmailConfig,
+    appUrl: 'https://app.example.com',
+    fetchImpl: async (url, options) => {
+      call = { url, options };
+      return { ok: true, status: 200, json: async () => ({ id: 'resend-message-id' }) };
+    },
+  });
+
+  const result = await service.sendPasswordResetEmail('person@example.com', 'reset-token');
+  const body = JSON.parse(call.options.body);
+
+  assert.equal(result.id, 'resend-message-id');
+  assert.equal(call.url, 'https://api.resend.com/emails');
+  assert.equal(call.options.method, 'POST');
+  assert.equal(call.options.headers.Authorization, 'Bearer re_test-key');
+  assert.equal(body.from, resendEmailConfig.from);
+  assert.deepEqual(body.to, ['person@example.com']);
+  assert.match(body.text, /reset-password\?token=reset-token/);
+  assert.match(body.html, /reset-password\?token=reset-token/);
+});
+
+test('unconfigured Resend email sending fails with required variable names', async () => {
+  const service = new EmailService({ email: { provider: 'resend' } });
+  await assert.rejects(
+    service.sendPasswordResetEmail('person@example.com', 'reset-token'),
+    /RESEND_API_KEY and EMAIL_FROM/
+  );
+});
+
+test('Resend API errors are surfaced to callers', async () => {
+  const service = new EmailService({
+    email: resendEmailConfig,
+    fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ message: 'Sender domain is not verified' }) }),
+  });
+  await assert.rejects(
+    service.sendPasswordResetEmail('person@example.com', 'reset-token'),
+    /Resend API send failed: Sender domain is not verified/
+  );
+});
+
 test('Gmail API sends mail via OAuth HTTPS and preserves plain-text and HTML bodies', async () => {
   const calls = [];
   const service = new EmailService({

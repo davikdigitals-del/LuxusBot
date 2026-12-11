@@ -86,6 +86,9 @@ class EmailService {
   }
 
   isConfigured() {
+    if (this.email?.provider === 'resend') {
+      return Boolean(this.email.resendApiKey && this.email.from);
+    }
     if (!this.email?.user) return false;
     if (this.email.provider === 'gmail-api') {
       return Boolean(
@@ -122,6 +125,37 @@ class EmailService {
     this.gmailAccessToken = result.access_token;
     this.gmailAccessTokenExpiresAt = Date.now() + (Number(result.expires_in) || 3600) * 1000;
     return this.gmailAccessToken;
+  }
+
+  async sendViaResend(mailOptions) {
+    const response = await this.fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.email.resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: this.from,
+        to: [mailOptions.to],
+        subject: mailOptions.subject,
+        html: mailOptions.html,
+        text: mailOptions.text,
+        ...(mailOptions.replyTo ? { reply_to: formatMailbox(mailOptions.replyTo) } : {}),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    let result = {};
+    try {
+      result = await response.json();
+    } catch {
+      // Some failed responses may not include a JSON body.
+    }
+    if (!response.ok) {
+      const reason = result.message || result.error?.message || `HTTP ${response.status}`;
+      throw new Error(`Resend API send failed: ${reason}`);
+    }
+    return result;
   }
 
   async sendViaGmailApi(mailOptions) {
@@ -186,7 +220,9 @@ class EmailService {
         throw new Error(
           this.email?.provider === 'gmail-api'
             ? 'Gmail API email service is not configured; set EMAIL_SMTP_USER, GMAIL_API_CLIENT_ID, GMAIL_API_CLIENT_SECRET, and GMAIL_API_REFRESH_TOKEN'
-            : 'SMTP email service is not configured; set EMAIL_SMTP_USER and EMAIL_SMTP_PASSWORD'
+            : this.email?.provider === 'resend'
+              ? 'Resend email service is not configured; set RESEND_API_KEY and EMAIL_FROM'
+              : 'SMTP email service is not configured; set EMAIL_SMTP_USER and EMAIL_SMTP_PASSWORD'
         );
       }
 
@@ -201,7 +237,9 @@ class EmailService {
 
       const info = this.email.provider === 'gmail-api'
         ? await this.sendViaGmailApi(mailOptions)
-        : await this.transporter.sendMail(mailOptions);
+        : this.email.provider === 'resend'
+          ? await this.sendViaResend(mailOptions)
+          : await this.transporter.sendMail(mailOptions);
       logger.info(`Email sent to ${to}: ${subject}`);
       
       return info;

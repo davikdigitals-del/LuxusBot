@@ -188,6 +188,18 @@ ASSISTANT_PERSONALITY=friendly, professional, helpful
 ASSISTANT_LANGUAGE=en
 ```
 
+### Email delivery with Resend
+
+For password resets and team invitations, configure Resend on the API service with a verified sender domain:
+
+```env
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=re_your_resend_api_key
+EMAIL_FROM=Luxus Bot <noreply@your-verified-domain.com>
+```
+
+Set these in the API service environment and redeploy. Keep the Resend API key private.
+
 ## 🔌 External API
 
 Create an API key in **Dashboard → API keys**, select only the permissions your integration needs, and save the raw key when it is shown. Send it on every request as the `x-api-key` header. Keys are tenant-scoped; requests do not accept a business ID, so integrations cannot select another business.
