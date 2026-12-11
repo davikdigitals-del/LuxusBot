@@ -29,8 +29,9 @@ function BillingContent() {
   }, [justPaid, refresh]);
 
   const sub = currentBusiness?.subscription || {};
-  const current = planById(sub.plan);
-  const active = Boolean(current) && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date();
+  const isFree = !sub.plan || sub.plan === 'none';
+  const current = isFree ? { id: 'none', name: 'Free', price: 0 } : planById(sub.plan);
+  const active = isFree || (Boolean(current) && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date());
   const used = currentBusiness?.usage?.messagesThisMonth || 0;
   const quota = currentBusiness?.limits?.messagesPerMonth || 0;
 
@@ -46,7 +47,9 @@ function BillingContent() {
     }
   };
 
-  const statusBadge = active
+  const statusBadge = isFree
+    ? <Badge tone="green">Free</Badge>
+    : active
     ? (sub.cancelAtPeriodEnd ? <Badge tone="amber">Ends {fmt(sub.currentPeriodEnd)}</Badge> : sub.status === 'past_due' ? <Badge tone="amber">Payment issue</Badge> : <Badge tone="green">Active</Badge>)
     : <Badge tone="red">Not active</Badge>;
 
@@ -63,9 +66,11 @@ function BillingContent() {
       <Card>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-xl text-ink-900">{current ? `${current.name} - $${current.price}/month` : 'No active plan'}</h2>
+            <h2 className="font-display text-xl text-ink-900">{isFree ? 'Free - all features' : current ? `${current.name} - $${current.price}/month` : 'No active plan'}</h2>
             <p className="mt-1 text-sm text-ink-600">
-              {sub.paymentProvider === 'kora'
+              {isFree
+                ? 'Includes all features with Enterprise-level usage limits.'
+                : sub.paymentProvider === 'kora'
                 ? 'Paid monthly through Kora. Renew manually to keep your subscription active.'
                 : (sub.paymentProvider === 'paystack' || sub.paystackCustomerCode || sub.paystackSubscriptionCode)
                   ? 'Billed monthly through your previous automatic subscription.'

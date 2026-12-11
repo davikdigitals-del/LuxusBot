@@ -9,12 +9,12 @@ import AuthShell from '@/components/AuthShell';
 import AuthField from '@/components/AuthField';
 import GoogleSignInButton from '@/components/GoogleSignInButton';
 import SocialSignInButtons from '@/components/SocialSignInButtons';
-import { PLANS } from '@/lib/plans';
-import { IconBuilding, IconMail, IconSpinner, IconUser } from '@/components/icons';
+import { IconBuilding, IconLock, IconMail, IconSpinner, IconUser } from '@/components/icons';
 
 export default function RegisterPage() {
   const router = useRouter();
   const {
+    login,
     completeLogin,
     pendingGoogleCredential,
     consumePendingGoogleCredential,
@@ -24,7 +24,7 @@ export default function RegisterPage() {
     lastName: '',
     businessName: '',
     email: '',
-    plan: 'individual',
+    password: '',
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -89,35 +89,38 @@ export default function RegisterPage() {
     setSubmitting(true);
 
     try {
-      const result = socialSignup
-        ? await api.post('/api/billing/social-signup', {
+      if (socialSignup) {
+        const result = await api.post('/api/auth/social/register', {
           ticket: socialSignup.ticket,
+          firstName: form.firstName,
+          lastName: form.lastName,
           businessName: form.businessName,
-          plan: form.plan,
-        }, { skipAuth: true })
-        : googleCredential
-        ? await api.post('/api/billing/google-signup', {
+        }, { skipAuth: true });
+        await completeLogin(result);
+      } else if (googleCredential) {
+        const result = await api.post('/api/auth/google/register', {
           credential: googleCredential,
           firstName: form.firstName,
           lastName: form.lastName,
           businessName: form.businessName,
-          plan: form.plan,
-        }, { skipAuth: true })
-        : await api.post('/api/billing/signup', form, { skipAuth: true });
-      window.location.href = result.url;
+        }, { skipAuth: true });
+        await completeLogin(result);
+      } else {
+        await api.post('/api/auth/register', form, { skipAuth: true });
+        await login(form.email, form.password);
+      }
+      router.push('/dashboard');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not start payment. Please try again.');
+      setError(err instanceof ApiError ? err.message : 'Could not create your account. Please try again.');
       setSubmitting(false);
     }
   };
-
-  const selectedPlan = PLANS.find((plan) => plan.id === form.plan) || PLANS[1];
 
   return (
     <AuthShell>
       <div className="mb-6">
         <h2 className="font-display text-2xl text-ink-900">Create your workspace</h2>
-        <p className="mt-1.5 text-sm leading-6 text-ink-600">Choose a plan and complete payment. Your account is created automatically after payment succeeds.</p>
+        <p className="mt-1.5 text-sm leading-6 text-ink-600">Create your account to get started.</p>
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -142,28 +145,23 @@ export default function RegisterPage() {
           value={form.email}
           onChange={update('email')}
         />
+        {!googleCredential && !socialSignup && (
+          <AuthField
+            label="Password"
+            icon={IconLock}
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+            value={form.password}
+            onChange={update('password')}
+          />
+        )}
         {(googleCredential || socialSignup) && (
           <p className="-mt-2 text-xs text-ink-600">
             {socialSignup ? 'Your email was verified by your social provider.' : 'Google verified this address.'} Select a plan and complete payment to create your account.
           </p>
         )}
-
-        <div>
-          <label htmlFor="plan" className="mb-1.5 block text-sm text-ink-800">Plan</label>
-          <select
-            id="plan"
-            value={form.plan}
-            onChange={update('plan')}
-            className="w-full rounded-md border border-stone-300 bg-white py-2.5 pl-3 pr-3 text-sm text-ink-900 transition focus:border-brass focus:outline-none focus:ring-1 focus:ring-brass"
-          >
-            {PLANS.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name} — ${plan.price}/month
-              </option>
-            ))}
-          </select>
-          <p className="mt-1.5 text-xs text-ink-600/70">{selectedPlan.tagline}</p>
-        </div>
 
         <button
           type="submit"
@@ -171,7 +169,7 @@ export default function RegisterPage() {
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-ink-900 px-4 text-sm font-medium text-white transition hover:bg-ink-800 disabled:opacity-50"
         >
           {submitting && <IconSpinner className="h-4 w-4 animate-spin" />}
-          {submitting ? 'Opening secure checkout…' : `Pay $${selectedPlan.price} and create account`}
+          {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
 

@@ -223,6 +223,20 @@ class SocialAuthService {
     };
   }
 
+  async registerSignup({ ticket, businessName, firstName, lastName }, ipAddress, userAgent) {
+    const profile = this.verifySignupTicket(ticket);
+    await authService.createFreeAccount({
+      email: profile.email,
+      firstName: firstName || profile.firstName,
+      lastName: lastName || profile.lastName,
+      businessName,
+      socialProvider: profile.provider,
+      socialId: profile.providerId,
+      avatar: profile.avatar,
+    });
+    return this.completeLogin(this.createOAuthTicket(profile), ipAddress, userAgent);
+  }
+
   verifySignupTicket(ticket) {
     const profile = this.verifyTicket(ticket, 'social-signup');
     if (

@@ -94,7 +94,7 @@ test('malformed JSON returns 400, not a stack trace', async () => {
 
 // ------------------------------------------------------------------ auth + tokens
 
-test('public signup creates a workspace without selecting or activating a plan', async () => {
+test('public signup creates a free workspace with all features enabled', async () => {
   const r = await request(app).post('/api/auth/register').send({
     email: 'new@test.dev', password: 'longenough1', firstName: 'A', lastName: 'B', businessName: 'Acme Ltd',
   });
@@ -105,8 +105,10 @@ test('public signup creates a workspace without selecting or activating a plan',
   const business = [...db.businesses.values()][0];
   assert.equal(business.subscription.plan, 'none');
   assert.equal(business.subscription.status, 'none');
-  assert.equal(business.limits.messagesPerMonth, 0);
-  assert.equal(business.onboarding.steps.planSelected, false);
+  assert.equal(business.limits.messagesPerMonth, 50000);
+  assert.equal(business.limits.maxKnowledgeBaseMB, 2000);
+  assert.equal(business.limits.maxTeamMembers, 50);
+  assert.equal(business.onboarding.steps.planSelected, true);
   assert.equal([...db.users.values()][0].getRoleInBusiness(business._id), 'owner');
 });
 
@@ -308,7 +310,7 @@ const runApiKeyAuth = async (headerKey) => {
   return { status, body, nexted, req };
 };
 
-test('API keys: stored hashed, matched by hash, paid plans only, disabled keys rejected', async () => {
+test('API keys: stored hashed, free and paid plans allowed, disabled keys rejected', async () => {
   const { key, prefix, keyHash } = generateApiKey('test');
   assert.equal(keyHash, sha256(key));
   assert.equal(prefix, key.slice(0, 12));
@@ -328,5 +330,5 @@ test('API keys: stored hashed, matched by hash, paid plans only, disabled keys r
   assert.equal((await runApiKeyAuth(key)).status, 401);
 
   paid.apiKeys[0].enabled = true; paid.subscription.plan = 'none';
-  assert.equal((await runApiKeyAuth(key)).status, 403);
+  assert.equal((await runApiKeyAuth(key)).nexted, true);
 });

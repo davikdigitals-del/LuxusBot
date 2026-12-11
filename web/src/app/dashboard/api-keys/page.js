@@ -43,7 +43,7 @@ export default function ApiKeysPage() {
       setShowForm(false);
       load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create that key. (API keys need a paid plan.)');
+      setError(err instanceof ApiError ? err.message : 'Could not create that key.');
     } finally {
       setCreating(false);
     }

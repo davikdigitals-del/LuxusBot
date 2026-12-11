@@ -7,6 +7,7 @@ process.env.GOOGLE_CLIENT_ID = 'test-google-client-id';
 
 const { Business, User } = await import('../src/models/index.js');
 const { GoogleAuthService } = await import('../src/services/googleAuthService.js');
+const authService = (await import('../src/services/authService.js')).default;
 
 const googlePayload = {
   sub: 'google-subject-123',
@@ -41,7 +42,7 @@ test('Google credential verification enforces configured audience and verified e
   });
 });
 
-test('Google login does not create an account for a new identity before payment', async () => {
+test('Google login defers free account creation until the signup form is submitted', async () => {
   const service = new GoogleAuthService({
     client: { verifyIdToken: async () => ({ getPayload: () => googlePayload }) },
   });
@@ -67,7 +68,33 @@ test('Google login does not create an account for a new identity before payment'
   }
 });
 
-test('Google login links a verified email to an existing account and requests payment if no plan is active', async () => {
+test('Google signup creates a free account from a verified credential and returns a login session', async () => {
+  const service = new GoogleAuthService({
+    client: { verifyIdToken: async () => ({ getPayload: () => googlePayload }) },
+  });
+  const originalCreateFreeAccount = authService.createFreeAccount;
+  let created;
+  authService.createFreeAccount = async (data) => { created = data; };
+  service.login = async () => ({ registered: true, token: 'access-token' });
+
+  try {
+    const result = await service.register({ credential: 'a'.repeat(32), businessName: 'Acme' }, '127.0.0.1', 'test-agent');
+    assert.deepEqual(created, {
+      email: 'person@example.com',
+      firstName: 'Google',
+      lastName: 'Person',
+      businessName: 'Acme',
+      socialProvider: 'google',
+      socialId: 'google-subject-123',
+    });
+    assert.equal(result.registered, true);
+    assert.equal(result.token, 'access-token');
+  } finally {
+    authService.createFreeAccount = originalCreateFreeAccount;
+  }
+});
+
+test('Google login links a verified email to an existing free account without requesting payment', async () => {
   const service = new GoogleAuthService({
     client: { verifyIdToken: async () => ({ getPayload: () => googlePayload }) },
   });
@@ -96,7 +123,7 @@ test('Google login links a verified email to an existing account and requests pa
     assert.equal(user.googleId, googlePayload.sub);
     assert.equal(user.emailVerified, true);
     assert.equal(result.registered, true);
-    assert.equal(result.requiresPayment, true);
+    assert.equal(result.requiresPayment, false);
     assert.ok(result.token);
     assert.ok(result.refreshToken);
     assert.equal(result.user.password, undefined);

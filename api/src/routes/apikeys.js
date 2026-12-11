@@ -41,14 +41,14 @@ router.get('/:id/api-keys', authenticate, requireBusiness, requireRole('admin', 
  * @desc    Create an API key. The raw key is returned ONCE, here only - only
  *          its hash and a display prefix are stored, so it can never be
  *          shown again after this response.
- * @access  Private (admin, owner) - and requires a paid plan, same as using the key does
+ * @access  Private (admin, owner) - free workspaces and active paid plans are supported
  */
 router.post('/:id/api-keys', authenticate, requireBusiness, requireRole('admin', 'owner'), async (req, res) => {
   try {
     const business = await Business.findById(req.businessId);
 
     if (!isSubscriptionActive(business.subscription, Date.now(), config.billing.graceDays)) {
-      return res.status(403).json({ success: false, error: 'API access requires a paid plan' });
+      return res.status(403).json({ success: false, error: 'API access requires an active workspace plan' });
     }
 
     const { name, permissions } = req.body || {};

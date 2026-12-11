@@ -7,6 +7,8 @@ import authService from '../services/authService.js';
 import { encrypt } from '../utils/crypto.js';
 import { isSafeOutboundUrl } from '../utils/urlSafety.js';
 import logger from '../utils/logger.js';
+import config from '../config/index.js';
+import { getBusinessLimits } from '../utils/subscriptionState.js';
 
 const router = express.Router();
 
@@ -239,7 +241,7 @@ router.get('/:id/usage', authenticate, requireBusiness, async (req, res) => {
     res.json({
       success: true,
       usage: business.usage,
-      limits: business.limits,
+      limits: getBusinessLimits(business, config.billing.aiBudgetUsd),
       plan: business.subscription.plan
     });
   } catch (error) {

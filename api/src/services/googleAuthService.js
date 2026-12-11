@@ -77,6 +77,19 @@ class GoogleAuthService {
       refreshToken: authService.generateRefreshToken(user._id),
     };
   }
+
+  async register({ credential, businessName, firstName, lastName }, ipAddress, userAgent) {
+    const profile = await this.verifyCredential(credential);
+    await authService.createFreeAccount({
+      email: profile.email,
+      firstName: firstName || profile.firstName,
+      lastName: lastName || profile.lastName,
+      businessName,
+      socialProvider: 'google',
+      socialId: profile.googleId,
+    });
+    return this.login(credential, ipAddress, userAgent);
+  }
 }
 
 export default new GoogleAuthService();

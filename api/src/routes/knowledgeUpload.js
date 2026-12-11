@@ -8,6 +8,7 @@ import { authenticate, requireBusiness, requireRole } from '../middleware/auth.j
 import engineRegistry from '../core/tenant/EngineRegistry.js';
 import { Business } from '../models/index.js';
 import logger from '../utils/logger.js';
+import { getBusinessLimits } from '../utils/subscriptionState.js';
 
 const router = express.Router();
 const allowed = new Set(['.txt','.md','.pdf','.docx','.json']);
@@ -20,8 +21,8 @@ router.post('/:id/knowledge/upload', authenticate, requireBusiness, requireRole(
     const ext = path.extname(req.file.originalname).toLowerCase();
     if (!allowed.has(ext)) return res.status(400).json({ success: false, error: 'Supported files: PDF, DOCX, TXT, MD, JSON' });
 
-    const business = await Business.findById(req.businessId).select('limits usage');
-    const limitBytes = (business?.limits?.maxKnowledgeBaseMB || 10) * 1024 * 1024;
+    const business = await Business.findById(req.businessId).select('limits usage subscription.plan');
+    const limitBytes = (getBusinessLimits(business).maxKnowledgeBaseMB || 10) * 1024 * 1024;
     const currentBytes = (business?.usage?.knowledgeBaseSizeMB || 0) * 1024 * 1024;
     if (currentBytes + req.file.size > limitBytes) return res.status(413).json({ success: false, error: 'Knowledge base storage limit reached' });
 

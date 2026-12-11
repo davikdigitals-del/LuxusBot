@@ -5,7 +5,7 @@ import { setupEnv } from './helpers.js';
 
 setupEnv();
 
-const { legacySubscriptionState, LEGACY_EVENT_TO_STATUS, isSubscriptionActive, addMonths } = await import('../src/utils/subscriptionState.js');
+const { legacySubscriptionState, LEGACY_EVENT_TO_STATUS, isSubscriptionActive, addMonths, FREE_TIER_LIMITS, getBusinessLimits } = await import('../src/utils/subscriptionState.js');
 
 test('active stays active; cancelled-but-paid keeps access until the period ends', () => {
   assert.deepEqual(legacySubscriptionState('active'), { status: 'active', cancelAtPeriodEnd: false });
@@ -28,7 +28,7 @@ test('webhook events map to the right status', () => {
   assert.equal(LEGACY_EVENT_TO_STATUS['invoice.payment_failed'], 'attention');
 });
 
-test('AI access = paid plan + inside the paid period (plus grace days)', () => {
+test('free access is always active; paid access lasts through its period and grace window', () => {
   const now = Date.parse('2026-10-15T00:00:00Z');
   const sub = (end, plan = 'pro') => ({ plan, currentPeriodEnd: new Date(end) });
 
@@ -36,9 +36,17 @@ test('AI access = paid plan + inside the paid period (plus grace days)', () => {
   assert.equal(isSubscriptionActive(sub('2026-10-14T00:00:00Z'), now, 0), false);
   assert.equal(isSubscriptionActive(sub('2026-10-14T00:00:00Z'), now, 3), true); // card failed, still in grace
   assert.equal(isSubscriptionActive(sub('2026-10-01T00:00:00Z'), now, 3), false);
-  assert.equal(isSubscriptionActive(sub('2026-10-20T00:00:00Z', 'none'), now, 0), false);
+  assert.equal(isSubscriptionActive({ plan: 'none', status: 'none' }, now, 0), true);
+  assert.equal(isSubscriptionActive(sub('2026-10-20T00:00:00Z', 'none'), now, 0), true);
   assert.equal(isSubscriptionActive({ plan: 'standard' }, now, 0), false);
   assert.equal(isSubscriptionActive(undefined, now, 0), false);
+});
+
+test('free workspaces use the Enterprise feature limits', () => {
+  assert.deepEqual(getBusinessLimits({ subscription: { plan: 'none' }, limits: { maxTeamMembers: 1 } }, 25), {
+    ...FREE_TIER_LIMITS,
+    aiBudgetUsd: 25,
+  });
 });
 
 test('addMonths keeps the day and clamps short months', () => {

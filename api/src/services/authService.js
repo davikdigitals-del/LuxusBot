@@ -4,6 +4,7 @@ import { User, Business } from '../models/index.js';
 import config from '../config/index.js';
 import logger from '../utils/logger.js';
 import emailService from './emailService.js';
+import { getBusinessLimits } from '../utils/subscriptionState.js';
 
 class AuthService {
   /**
@@ -29,20 +30,44 @@ class AuthService {
   }
 
   async register({ email, password, firstName, lastName, businessName }) {
+    return this.createFreeAccount({ email, password, firstName, lastName, businessName });
+  }
+
+  async createFreeAccount({
+    email,
+    password,
+    firstName,
+    lastName,
+    businessName,
+    socialProvider,
+    socialId,
+    avatar,
+  }) {
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const cleanFirstName = String(firstName || '').trim();
     const cleanLastName = String(lastName || '').trim();
     const cleanBusinessName = String(businessName || '').trim();
 
+    const socialIdField = {
+      google: 'googleId',
+      github: 'githubId',
+      discord: 'discordId',
+    }[socialProvider];
+    if (socialProvider && (!socialIdField || !socialId)) {
+      throw new Error('Invalid social account details');
+    }
     if (await User.findByEmail(normalizedEmail)) {
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
     const user = new User({
       email: normalizedEmail,
-      password,
+      password: password || crypto.randomBytes(24).toString('hex'),
+      ...(socialIdField ? { [socialIdField]: socialId } : {}),
       firstName: cleanFirstName,
       lastName: cleanLastName,
+      avatar: avatar || null,
+      emailVerified: Boolean(socialProvider),
       status: 'active',
     });
     await user.save();
@@ -52,7 +77,8 @@ class AuthService {
       slug: this.generateSlug(cleanBusinessName),
       owner: user._id,
       subscription: { plan: 'none', status: 'none' },
-      onboarding: { steps: { planSelected: false } },
+      limits: getBusinessLimits({ subscription: { plan: 'none' } }, config.billing.aiBudgetUsd),
+      onboarding: { steps: { planSelected: true } },
     });
     await business.save();
 

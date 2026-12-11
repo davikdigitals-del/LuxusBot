@@ -1,5 +1,19 @@
 export const PLAN_IDS = ['pro', 'individual', 'enterprise'];
 
+export const FREE_TIER_LIMITS = Object.freeze({
+  messagesPerMonth: 50000,
+  maxKnowledgeBaseMB: 2000,
+  maxTeamMembers: 50,
+  maxApiCallsPerMonth: 500000,
+});
+
+export function getBusinessLimits(business, freeAiBudgetUsd = 0) {
+  if (business?.subscription?.plan === 'none') {
+    return { ...FREE_TIER_LIMITS, aiBudgetUsd: freeAiBudgetUsd };
+  }
+  return business?.limits || {};
+}
+
 /**
  * Maps a legacy payment-provider subscription status to what we store.
  * Access itself is decided by currentPeriodEnd (see isSubscriptionActive), so a cancelled
@@ -27,6 +41,7 @@ export const LEGACY_EVENT_TO_STATUS = {
 
 /** On one of the paid plans and still inside the paid period (plus grace days). */
 export function isSubscriptionActive(subscription, now = Date.now(), graceDays = 0) {
+  if (subscription?.plan === 'none') return true;
   if (!subscription || !PLAN_IDS.includes(subscription.plan) || !subscription.currentPeriodEnd) return false;
   return new Date(subscription.currentPeriodEnd).getTime() + graceDays * 86400000 > now;
 }

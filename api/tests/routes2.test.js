@@ -100,12 +100,13 @@ beforeEach(() => { db.users.clear(); db.businesses.clear(); });
 
 // ------------------------------------------------------------------ API keys
 
-test('API keys: no subscription cannot create, paid plan can, raw key shown once', async () => {
+test('API keys: free and paid plans can create keys, raw key shown once', async () => {
   const free = makeBusiness({ subscription: { plan: 'none' } });
   const owner = makeUser([[free, 'owner']]);
 
-  const blocked = await request(app).post(`/api/business/${free._id}/api-keys`).set(bearer(owner)).send({ name: 'CI', permissions: ['messages:read'] });
-  assert.equal(blocked.status, 403);
+  const freeCreated = await request(app).post(`/api/business/${free._id}/api-keys`).set(bearer(owner)).send({ name: 'CI', permissions: ['messages:read'] });
+  assert.equal(freeCreated.status, 201, JSON.stringify(freeCreated.body));
+  assert.ok(freeCreated.body.apiKey.startsWith('lx_'));
 
   const paid = makeBusiness({ subscription: { plan: 'pro', status: 'active', currentPeriodEnd: new Date(Date.now() + 864e5) } });
   const paidOwner = makeUser([[paid, 'owner']]);

@@ -10,6 +10,7 @@ process.env.DISCORD_CLIENT_SECRET = 'discord-client-secret';
 
 const { SocialAuthService } = await import('../src/services/socialAuthService.js');
 const { User, Business } = await import('../src/models/index.js');
+const authService = (await import('../src/services/authService.js')).default;
 
 test('GitHub authorization uses the expected callback, scopes, and signed state value', () => {
   const service = new SocialAuthService();
@@ -130,7 +131,7 @@ test('social login links a verified matching email to its provider identifier', 
   }
 });
 
-test('new social users receive a paid-signup ticket without creating an account', async () => {
+test('new social users receive a signup ticket before creating a free account', async () => {
   const service = new SocialAuthService();
   const originalFindOne = User.findOne;
   const originalFindByEmail = User.findByEmail;
@@ -161,5 +162,46 @@ test('new social users receive a paid-signup ticket without creating an account'
   } finally {
     User.findOne = originalFindOne;
     User.findByEmail = originalFindByEmail;
+  }
+});
+
+test('social signup creates a free account from a verified signup ticket and returns a login session', async () => {
+  const service = new SocialAuthService();
+  const profile = {
+    provider: 'discord',
+    providerId: '123',
+    email: 'new-user@example.com',
+    firstName: 'New',
+    lastName: 'User',
+    avatar: 'https://cdn.example/avatar.png',
+  };
+  const originalCreateFreeAccount = authService.createFreeAccount;
+  const originalCompleteLogin = service.completeLogin;
+  let created;
+  authService.createFreeAccount = async (data) => { created = data; };
+  service.completeLogin = async (ticket) => {
+    assert.deepEqual(service.verifyTicket(ticket, 'social-oauth'), profile);
+    return { registered: true, token: 'access-token' };
+  };
+
+  try {
+    const result = await service.registerSignup({
+      ticket: service.createSignupTicket(profile),
+      businessName: 'Acme',
+    }, '127.0.0.1', 'test-agent');
+    assert.deepEqual(created, {
+      email: 'new-user@example.com',
+      firstName: 'New',
+      lastName: 'User',
+      businessName: 'Acme',
+      socialProvider: 'discord',
+      socialId: '123',
+      avatar: 'https://cdn.example/avatar.png',
+    });
+    assert.equal(result.registered, true);
+    assert.equal(result.token, 'access-token');
+  } finally {
+    authService.createFreeAccount = originalCreateFreeAccount;
+    service.completeLogin = originalCompleteLogin;
   }
 });

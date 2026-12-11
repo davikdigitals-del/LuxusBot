@@ -213,7 +213,7 @@ curl "https://YOUR_API_HOST/api/v1/knowledge/search?query=return%20policy" \
   -H "x-api-key: YOUR_API_KEY"
 ```
 
-To add a knowledge document, send JSON with `title`, `content`, and one of `general`, `products`, `pricing`, `policies`, `faq`, `support`, or `other` as `category`. Message sending accepts `{"message":"..."}` and is allowed only for existing conversations already transferred to human handoff. API access requires an active paid plan. Requests without the required permission return `403`; missing or invalid keys return `401`.
+To add a knowledge document, send JSON with `title`, `content`, and one of `general`, `products`, `pricing`, `policies`, `faq`, `support`, or `other` as `category`. Message sending accepts `{"message":"..."}` and is allowed only for existing conversations already transferred to human handoff. Free workspaces and active paid plans can use API access. Requests without the required permission return `403`; missing or invalid keys return `401`.
 
 📖 **Full Configuration Guide**: See [INSTALLATION.md](INSTALLATION.md)
 

@@ -37,7 +37,7 @@ export default function IntegrationsPage() {
         <div>
           <p className="text-xs font-semibold text-[#285b43]">AUTHENTICATION</p>
           <h2 className="mt-3 font-display text-2xl text-ink-900">Use a key with only the access you need.</h2>
-          <p className="mt-3 text-sm leading-6 text-ink-600">Create and manage keys from Dashboard → API keys. Send the key in the <code className="rounded bg-white px-1">x-api-key</code> header. Keys are scoped to the business that created them and require an active paid plan.</p>
+          <p className="mt-3 text-sm leading-6 text-ink-600">Create and manage keys from Dashboard → API keys. Send the key in the <code className="rounded bg-white px-1">x-api-key</code> header. Keys are scoped to the business that created them and require an active workspace.</p>
           <div className="mt-5 rounded-md border border-stone-200 bg-white p-4">
             <p className="text-xs font-medium text-ink-700">API base URL</p>
             <code className="mt-1 block break-all text-sm text-ink-900">{API_BASE}/api/v1</code>

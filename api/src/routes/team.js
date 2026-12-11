@@ -5,6 +5,7 @@ import { authenticate, requireBusiness, requireRole, requireOwner } from '../mid
 import emailService from '../services/emailService.js';
 import logger from '../utils/logger.js';
 import { sha256 } from '../utils/crypto.js';
+import { getBusinessLimits } from '../utils/subscriptionState.js';
 
 const router = express.Router();
 
@@ -119,8 +120,9 @@ router.post('/:id/team/invite', authenticate, requireBusiness, requireRole('admi
     const normalizedEmail = email.toLowerCase().trim();
 
     const memberCount = await User.countDocuments({ 'memberships.businessId': req.businessId, status: { $ne: 'deleted' } });
-    if (memberCount >= business.limits.maxTeamMembers) {
-      return res.status(403).json({ success: false, error: `Team member limit reached (${business.limits.maxTeamMembers}) for your plan` });
+    const teamLimit = getBusinessLimits(business).maxTeamMembers;
+    if (memberCount >= teamLimit) {
+      return res.status(403).json({ success: false, error: `Team member limit reached (${teamLimit}) for your plan` });
     }
 
     let user = await User.findOne({ email: normalizedEmail });

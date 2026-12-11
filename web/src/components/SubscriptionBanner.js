@@ -8,7 +8,7 @@ export default function SubscriptionBanner() {
   const { currentBusiness } = useAuth();
   if (!currentBusiness) return null;
   const sub = currentBusiness.subscription || {};
-  const active = ['pro', 'individual', 'enterprise'].includes(sub.plan) && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date();
+  const active = sub.plan === 'none' || (['pro', 'individual', 'enterprise'].includes(sub.plan) && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date());
   if (active) return null;
   return (
     <div role="alert" className="mb-6 rounded border border-signal-amber/40 bg-signal-amber/10 px-4 py-3 text-sm text-ink-800">

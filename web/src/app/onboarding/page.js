@@ -11,7 +11,7 @@ const steps = [
   ['whatsappConnected','Connect WhatsApp','Connect the business WhatsApp number.','/dashboard/whatsapp'],
   ['assistantCustomized','Customize your assistant','Set its name, personality and instructions.','/dashboard/settings'],
   ['knowledgeBaseAdded','Add knowledge','Upload FAQs, policies, products or other documents.','/dashboard/knowledge'],
-  ['planSelected','Subscription','Choose a plan in Billing whenever you are ready to activate AI replies.','/dashboard/billing'],
+  ['planSelected','Free access active','Your workspace has full access with Enterprise-level usage limits.','/dashboard/billing'],
 ];
 
 function Content() {
@@ -20,7 +20,7 @@ function Content() {
   const finish = async () => {
     const updates = Object.fromEntries(steps.map(([key]) => [
       key,
-      key === 'planSelected' ? Boolean(state?.business?.plan && state.business.plan !== 'none') : true,
+      key === 'planSelected' ? Boolean(state?.business?.plan) : true,
     ]));
     await api.put(`/api/business/${currentBusinessId}/onboarding`, updates);
     router.push('/dashboard');

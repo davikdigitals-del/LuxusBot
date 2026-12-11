@@ -232,11 +232,11 @@ export const authenticateApiKey = async (req, res, next) => {
       });
     }
 
-    // API access is a paid feature (Starter and above)
+    // Free workspaces and active paid plans can use API keys.
     if (!isSubscriptionActive(business.subscription, Date.now(), config.billing.graceDays)) {
       return res.status(403).json({
         success: false,
-        error: 'API access requires a paid plan'
+        error: 'API access requires an active workspace plan'
       });
     }
 

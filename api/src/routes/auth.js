@@ -169,6 +169,29 @@ router.post('/google', authLimiters.login, async (req, res) => {
   }
 });
 
+router.post('/google/register', authLimiters.register, async (req, res) => {
+  try {
+    const { credential, businessName, firstName, lastName } = req.body || {};
+    if (!isStr(credential, businessName) || businessName.trim().length < 2 || businessName.length > 100) {
+      return res.status(400).json({ success: false, error: 'A valid Google credential and business name are required' });
+    }
+    if ([firstName, lastName].some((name) => typeof name === 'string' && name.trim().length > 60)) {
+      return res.status(400).json({ success: false, error: 'Names must be 60 characters or fewer' });
+    }
+
+    const result = await googleAuthService.register(
+      { credential, businessName, firstName, lastName },
+      req.ip || req.connection.remoteAddress,
+      req.headers['user-agent']
+    );
+    res.status(201).json({ success: true, ...result });
+  } catch (error) {
+    const status = error.message?.includes('already exists') ? 409 : error.message === 'Google sign-in is not configured' ? 503 : 400;
+    logger.warn('Google registration failed:', error.message);
+    res.status(status).json({ success: false, error: error.message || 'Could not create account' });
+  }
+});
+
 const oauthCookieName = (provider) => `luxus_${provider}_oauth_state`;
 const oauthRedirectUri = (provider) => `${config.apiUrl.replace(/\/+$/, '')}/api/auth/${provider}/callback`;
 const loginRedirect = (error) => {
@@ -248,6 +271,29 @@ router.post('/social/complete', authLimiters.login, async (req, res) => {
         ? 'Social sign-in failed or expired. Please try again.'
         : 'Social sign-in is temporarily unavailable. Please try again.',
     });
+  }
+});
+
+router.post('/social/register', authLimiters.register, async (req, res) => {
+  try {
+    const { ticket, businessName, firstName, lastName } = req.body || {};
+    if (!isStr(ticket, businessName) || businessName.trim().length < 2 || businessName.length > 100) {
+      return res.status(400).json({ success: false, error: 'A valid social sign-in ticket and business name are required' });
+    }
+    if ([firstName, lastName].some((name) => typeof name === 'string' && name.trim().length > 60)) {
+      return res.status(400).json({ success: false, error: 'Names must be 60 characters or fewer' });
+    }
+
+    const result = await socialAuthService.registerSignup(
+      { ticket, businessName, firstName, lastName },
+      req.ip || req.connection.remoteAddress,
+      req.headers['user-agent']
+    );
+    res.status(201).json({ success: true, ...result });
+  } catch (error) {
+    const status = error.message?.includes('already exists') ? 409 : 400;
+    logger.warn('Social registration failed:', error.message);
+    res.status(status).json({ success: false, error: error.message || 'Could not create account' });
   }
 });
 

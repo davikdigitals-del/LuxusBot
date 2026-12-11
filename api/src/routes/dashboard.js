@@ -3,6 +3,8 @@ import { Business, Conversation, KnowledgeBase, Contact, User } from '../models/
 import { authenticate, requireBusiness } from '../middleware/auth.js';
 import sessionRegistry from '../core/whatsapp/SessionRegistry.js';
 import logger from '../utils/logger.js';
+import config from '../config/index.js';
+import { getBusinessLimits } from '../utils/subscriptionState.js';
 
 // Mounted under /api/business (see app.js).
 const router = express.Router();
@@ -92,6 +94,7 @@ router.get('/:id/dashboard', authenticate, requireBusiness, async (req, res) => 
     if (!business) {
       return res.status(404).json({ success: false, error: 'Business not found' });
     }
+    const limits = getBusinessLimits(business, config.billing.aiBudgetUsd);
 
     res.json({
       success: true,
@@ -99,9 +102,9 @@ router.get('/:id/dashboard', authenticate, requireBusiness, async (req, res) => 
         plan: business.subscription?.plan || 'none',
         subscriptionStatus: business.subscription?.status || 'none',
         aiCostThisMonth: business.usage?.aiCostThisMonth || 0,
-        aiBudgetUsd: business.limits?.aiBudgetUsd || 0,
+        aiBudgetUsd: limits.aiBudgetUsd || 0,
         messagesUsed: business.usage?.messagesThisMonth || 0,
-        messagesLimit: business.limits?.messagesPerMonth || 0,
+        messagesLimit: limits.messagesPerMonth || 0,
         conversationsToday: conversationCounts[0]?.conversationsToday || 0,
         conversationsThisMonth: conversationCounts[0]?.conversationsThisMonth || 0,
         messagesToday: messageCounts[0]?.messagesToday || 0,
@@ -110,7 +113,7 @@ router.get('/:id/dashboard', authenticate, requireBusiness, async (req, res) => 
         totalContacts,
         knowledgeDocCount,
         teamCount,
-        teamLimit: business.limits?.maxTeamMembers || 0,
+        teamLimit: limits.maxTeamMembers || 0,
         whatsapp: { status: whatsappStatus.status, phoneNumber: whatsappStatus.phoneNumber },
       },
     });

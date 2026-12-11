@@ -6,6 +6,8 @@ setupEnv();
 
 const { PLANS, planById, planLimits, getPublicPlans, startSignupCheckout } = await import('../src/services/billingService.js');
 const { isSubscriptionActive, PLAN_IDS } = await import('../src/utils/subscriptionState.js');
+const { Business } = await import('../src/models/index.js');
+const { consumeAiMessage } = await import('../src/services/usageService.js');
 
 test('three monthly plans at the agreed prices', () => {
   assert.deepEqual(PLAN_IDS, ['pro', 'individual', 'enterprise']);
@@ -26,10 +28,28 @@ test('no AI cost cap by default (budget 0 = off)', () => {
   assert.equal(planLimits(PLANS.pro).aiBudgetUsd, 0);
 });
 
-test('every paid plan grants AI access inside its paid period', () => {
+test('free access is permanent and paid plans are active inside their paid period', () => {
   const end = new Date(Date.now() + 86400000);
   for (const plan of PLAN_IDS) assert.equal(isSubscriptionActive({ plan, currentPeriodEnd: end }), true);
-  assert.equal(isSubscriptionActive({ plan: 'none', currentPeriodEnd: end }), false);
+  assert.equal(isSubscriptionActive({ plan: 'none', status: 'none' }), true);
+});
+
+test('free AI quota uses Enterprise capacity even when the stored limit is zero', async () => {
+  const originalFindOneAndUpdate = Business.findOneAndUpdate;
+  let query;
+  Business.findOneAndUpdate = (filter) => {
+    query = filter;
+    return { select: () => ({ _id: 'free-business' }) };
+  };
+
+  try {
+    assert.deepEqual(await consumeAiMessage('free-business'), { allowed: true });
+    assert.ok(query['subscription.plan'].$in.includes('none'));
+    assert.deepEqual(query.$or[0], { 'subscription.plan': 'none' });
+    assert.equal(query.$expr.$and[0].$lt[1].$cond[1], 50000);
+  } finally {
+    Business.findOneAndUpdate = originalFindOneAndUpdate;
+  }
 });
 
 test('public plan list says plans are unavailable without Kora credentials and currency', async () => {
