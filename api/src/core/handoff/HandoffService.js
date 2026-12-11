@@ -431,13 +431,27 @@ class HandoffService {
         return;
       }
 
+      const teammate = matches[0];
+      const teammateName = `${teammate.firstName} ${teammate.lastName}`.trim();
+      if (!sessionRegistry.isConnected('agent', teammate._id)) {
+        await sessionRegistry.sendSelfMessage(
+          'agent',
+          agentUserId,
+          `${teammateName} is not connected to WhatsApp. The conversation remains assigned to you.`
+        ).catch(() => {});
+        return;
+      }
+
       await this.transferConversation({
         businessId: target.businessId,
         conversationId: target._id,
-        agentId: matches[0]._id,
+        agentId: teammate._id,
         transferredBy: agentUserId,
       });
-      await sessionRegistry.sendSelfMessage('agent', agentUserId, `✅ Conversation transferred to ${matches[0].firstName} ${matches[0].lastName}.`).catch(() => {});
+      const confirmation = conversation.transferNote === 'WhatsApp notification failed; review this assigned conversation in the dashboard'
+        ? `Conversation assigned to ${teammateName}, but WhatsApp delivery failed. Please review it in the dashboard.`
+        : `✅ Conversation transferred to ${teammateName}.`;
+      await sessionRegistry.sendSelfMessage('agent', agentUserId, confirmation).catch(() => {});
       return;
     }
 

@@ -423,6 +423,32 @@ test('handleAgentSelfMessage transfers a handoff to a named active teammate', as
   assert.ok(sentSelfMessages.some((message) => /transferred to Alex Morgan/.test(message.text)));
 });
 
+test('handleAgentSelfMessage leaves the handoff with its sender when the teammate WhatsApp is offline', async () => {
+  const handoff = new HandoffService();
+  const agentId = objectId();
+  const teammateId = objectId();
+  const conversation = makeConversation({ handoffMode: 'human', assignedAgent: agentId });
+  db.users.set(String(agentId), { _id: agentId, memberships: [{ businessId: conversation.businessId, status: 'active', role: 'agent' }] });
+  db.users.set(String(teammateId), {
+    _id: teammateId,
+    firstName: 'Alex',
+    lastName: 'Morgan',
+    memberships: [{ businessId: conversation.businessId, status: 'active', role: 'agent' }],
+  });
+
+  const registryModule = (await import('../src/core/whatsapp/SessionRegistry.js')).default;
+  Object.assign(registryModule, {
+    ...fakeRegistry,
+    isConnected: (_ownerType, id) => String(id) === String(agentId),
+  });
+
+  await handoff.handleAgentSelfMessage({ agentUserId: agentId, text: '/transfer Alex Morgan' });
+
+  assert.equal(String(conversation.assignedAgent), String(agentId));
+  assert.equal(sentSelfMessages.length, 1);
+  assert.match(sentSelfMessages[0].text, /Alex Morgan is not connected to WhatsApp/);
+});
+
 test('handleAgentSelfMessage can queue a conversation for a department', async () => {
   const handoff = new HandoffService();
   const agentId = objectId();
