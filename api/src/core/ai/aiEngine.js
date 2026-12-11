@@ -70,11 +70,10 @@ class AIEngine {
       // Enhance with knowledge base
       if (this.knowledgeBase && message) {
         const relevantKnowledge = await this.knowledgeBase.search(message, 3);
-        if (relevantKnowledge && relevantKnowledge.length > 0) {
-          messages.push({
-            role: 'system',
-            content: `Relevant knowledge:\n${relevantKnowledge.map(k => k.content).join('\n\n')}`,
-          });
+        const knowledgePrompt = this.promptBuilder.buildKnowledgePrompt(relevantKnowledge);
+        const systemMessage = messages.find((item) => item.role === 'system');
+        if (knowledgePrompt && systemMessage) {
+          systemMessage.content += `\n\n${knowledgePrompt}`;
         }
       }
 
