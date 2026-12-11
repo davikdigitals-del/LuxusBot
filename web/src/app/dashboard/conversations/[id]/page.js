@@ -32,16 +32,24 @@ export default function ConversationDetailPage() {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
 
-  const load = () => {
+  const load = (showLoading = false) => {
     if (!currentBusinessId) return;
-    setLoading(true);
+    if (showLoading) setLoading(true);
     api.get(`/api/business/${currentBusinessId}/conversations/${id}`)
-      .then((data) => setConversation(data.conversation))
+      .then((data) => {
+        setConversation(data.conversation);
+        setError('');
+      })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load this conversation.'))
-      .finally(() => setLoading(false));
+      .finally(() => { if (showLoading) setLoading(false); });
   };
 
-  useEffect(load, [currentBusinessId, id]);
+  useEffect(() => {
+    if (!currentBusinessId) return;
+    load(true);
+    const interval = setInterval(() => load(), 5000);
+    return () => clearInterval(interval);
+  }, [currentBusinessId, id]);
 
   useEffect(() => {
     if (!currentBusinessId) return;

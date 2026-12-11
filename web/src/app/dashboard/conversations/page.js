@@ -27,13 +27,32 @@ export default function ConversationsPage() {
   useEffect(() => {
     if (!currentBusinessId) return;
     let cancelled = false;
+    let initialLoad = true;
+    const load = () => {
+      const query = status ? `?status=${status}` : '';
+      api.get(`/api/business/${currentBusinessId}/conversations${query}`)
+        .then((data) => {
+          if (cancelled) return;
+          setConversations(data.conversations);
+          setError('');
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err instanceof ApiError ? err.message : 'Could not load conversations.');
+        })
+        .finally(() => {
+          if (cancelled) return;
+          if (initialLoad) setLoading(false);
+          initialLoad = false;
+        });
+    };
+
     setLoading(true);
-    const query = status ? `?status=${status}` : '';
-    api.get(`/api/business/${currentBusinessId}/conversations${query}`)
-      .then((data) => !cancelled && setConversations(data.conversations))
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : 'Could not load conversations.'))
-      .finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
+    load();
+    const interval = setInterval(load, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, [currentBusinessId, status]);
 
   return (
