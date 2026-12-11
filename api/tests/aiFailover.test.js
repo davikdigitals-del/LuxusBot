@@ -58,7 +58,46 @@ test('AI down: offline members and non-handler roles are skipped', async () => {
   assert.equal(String(transfers[0].agentId), String(owner._id));
 });
 
-test('AI down routes to the configured department instead of choosing an individual teammate', async () => {
+test('AI down prefers the configured department, then falls back to another online agent', async () => {
+  configuredDepartment = 'support';
+  const conversation = makeConversation();
+  const onlineAgent = makeUser('agent');
+  users = [onlineAgent];
+  online = new Set([String(onlineAgent._id)]);
+  handoffService.queueConversationForDepartment = async (args) => {
+    queuedDepartments.push(args);
+    return { queued: true, conversation };
+  };
+
+  const res = await handOffBecauseAiDown({ businessId, conversation, reason: 'AI provider error' });
+
+  assert.equal(res.handedOff, true);
+  assert.equal(String(res.agentId), String(onlineAgent._id));
+  assert.equal(res.notice, AI_DOWN_HANDOFF_NOTICE);
+  assert.equal(queuedDepartments.length, 1);
+  assert.equal(queuedDepartments[0].department, 'support');
+  assert.equal(transfers.length, 1);
+  assert.equal(String(transfers[0].agentId), String(onlineAgent._id));
+});
+
+test('AI down falls back to an online agent if the configured department cannot be queued', async () => {
+  configuredDepartment = 'stale-department';
+  const conversation = makeConversation();
+  const onlineAgent = makeUser('owner');
+  users = [onlineAgent];
+  online = new Set([String(onlineAgent._id)]);
+  handoffService.queueConversationForDepartment = async () => {
+    throw new Error('That department does not exist');
+  };
+
+  const res = await handOffBecauseAiDown({ businessId, conversation, reason: 'AI provider error' });
+
+  assert.equal(res.handedOff, true);
+  assert.equal(String(res.agentId), String(onlineAgent._id));
+  assert.equal(transfers.length, 1);
+});
+
+test('AI down keeps a configured department queue when no agent is online', async () => {
   configuredDepartment = 'support';
   const conversation = makeConversation();
   handoffService.queueConversationForDepartment = async (args) => {
@@ -72,7 +111,6 @@ test('AI down routes to the configured department instead of choosing an individ
   assert.equal(res.department, 'support');
   assert.equal(res.notice, 'Our team is offline.');
   assert.equal(queuedDepartments.length, 1);
-  assert.equal(queuedDepartments[0].department, 'support');
   assert.equal(transfers.length, 0);
 });
 

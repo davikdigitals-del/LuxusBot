@@ -118,13 +118,41 @@ export async function handOffBecauseAiDown({ businessId, conversation, reason })
     const business = await Business.findById(businessId).select('routing');
     const department = business?.routing?.humanRequestDepartment;
     if (department) {
-      const result = await handoffService.queueConversationForDepartment({
-        businessId,
-        conversationId: conversation._id,
-        department,
-        transferredBy: null,
-        note: `AI unavailable (${reason}) - routed to ${department}`,
-      });
+      let result;
+      try {
+        result = await handoffService.queueConversationForDepartment({
+          businessId,
+          conversationId: conversation._id,
+          department,
+          transferredBy: null,
+          note: `AI unavailable (${reason}) - routed to ${department}`,
+        });
+      } catch (error) {
+        logger.warn(`AI down (${reason}): department ${department} could not be queued; checking for any online agent`, error.message);
+        result = { queued: true, departmentQueueFailed: true };
+      }
+      if (result.queued) {
+        const availableAgent = await pickAnyAgent(businessId);
+        if (availableAgent) {
+          await handoffService.transferConversation({
+            businessId,
+            conversationId: conversation._id,
+            agentId: availableAgent._id,
+            transferredBy: null,
+            note: `AI unavailable (${reason}) - department unavailable; passed to an online agent`,
+          });
+          logger.warn(`AI down (${reason}): department ${department} unavailable; conversation ${conversation._id} -> agent ${availableAgent._id}`, { businessId: String(businessId) });
+          return { handedOff: true, notice: AI_DOWN_HANDOFF_NOTICE, agentId: String(availableAgent._id) };
+        }
+        if (result.departmentQueueFailed) {
+          conversation.handoffMode = 'human';
+          conversation.assignedAgent = null;
+          conversation.assignedDepartment = department;
+          conversation.status = 'escalated';
+          conversation.transferNote = `AI unavailable (${reason}) - department queue unavailable; no team member online`;
+          await conversation.save();
+        }
+      }
       const notice = result.queued
         ? (business.routing.customerUnavailableNotice?.trim() || AI_DOWN_NO_AGENT_NOTICE)
         : AI_DOWN_HANDOFF_NOTICE;
