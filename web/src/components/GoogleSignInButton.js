@@ -3,6 +3,9 @@
 import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 
+let initializedClientId = null;
+let activeGoogleHandlers = null;
+
 function GoogleMark() {
   return (
     <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
@@ -28,18 +31,30 @@ export default function GoogleSignInButton({ onCredential, onError }) {
   }, [onCredential, onError]);
 
   useEffect(() => {
+    const handlers = { credentialHandlerRef, errorHandlerRef };
+    activeGoogleHandlers = handlers;
+    return () => {
+      if (activeGoogleHandlers === handlers) activeGoogleHandlers = null;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!scriptLoaded || !clientId || !buttonRef.current || !window.google?.accounts?.id) return;
 
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: (response) => {
-        if (!response.credential) {
-          errorHandlerRef.current?.('Google did not return a sign-in credential.');
-          return;
-        }
-        credentialHandlerRef.current?.(response.credential);
-      },
-    });
+    if (initializedClientId !== clientId) {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          const handlers = activeGoogleHandlers;
+          if (!response.credential) {
+            handlers?.errorHandlerRef.current?.('Google did not return a sign-in credential.');
+            return;
+          }
+          handlers?.credentialHandlerRef.current?.(response.credential);
+        },
+      });
+      initializedClientId = clientId;
+    }
     buttonRef.current.replaceChildren();
     window.google.accounts.id.renderButton(buttonRef.current, {
       type: 'standard',
