@@ -370,6 +370,28 @@ class EmailService {
   }
 
   /**
+   * Notify the workspace owner or admin that a teammate accepted an invitation.
+   */
+  async sendTeamAcceptedAdminEmail(email, { adminName, businessName, teammateName, teammateEmail, role, department }) {
+    const dashboardUrl = `${this.appUrl.replace(/\/+$/, '')}/dashboard/team`;
+    const subject = `Luxus Bot | ${teammateName} joined ${businessName}`;
+    const safeAdminName = escapeHtml(adminName || 'Team admin');
+    const safeTeammateName = escapeHtml(teammateName);
+    const safeBusiness = escapeHtml(businessName);
+    const safeRole = escapeHtml(role);
+    const safeDepartment = department ? ` in the <strong>${escapeHtml(department)}</strong> department` : '';
+    const html = this.renderBrandedEmail({
+      preheader: `${teammateName} accepted the invitation to ${businessName}.`,
+      title: 'Team invitation accepted',
+      body: `<p style="margin:0">Hello ${safeAdminName},</p><p style="margin:14px 0 0"><strong>${safeTeammateName}</strong> (${escapeHtml(teammateEmail)}) accepted the invitation and joined <strong>${safeBusiness}</strong> as <strong>${safeRole}</strong>${safeDepartment}.</p>`,
+      button: { label: 'Manage team', url: dashboardUrl },
+      footerNote: 'This is an automated workspace notification.',
+    });
+    const text = `${teammateName} (${teammateEmail}) accepted the invitation and joined ${businessName} as ${role}${department ? ` in ${department}` : ''}. Manage the team: ${dashboardUrl}`;
+    return this.sendEmail(email, subject, html, text);
+  }
+
+  /**
    * Send welcome email after onboarding
    */
   async sendWelcomeEmail(email, firstName, businessName) {

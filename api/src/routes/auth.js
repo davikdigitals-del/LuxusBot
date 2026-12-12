@@ -112,12 +112,28 @@ router.post('/accept-invitation', authLimiters.password, optionalAuth, async (re
     await user.save();
 
     const business = await Business.findById(matchedMembership.businessId).select('name');
-    emailService.sendTeamWelcomeEmail(user.email, {
-      firstName: user.firstName,
+    const teamEmailContext = {
       businessName: business?.name || 'Luxus Bot',
       role: membership.role,
       department: membership.departments[0] || '',
+    };
+
+    emailService.sendTeamWelcomeEmail(user.email, {
+      firstName: user.firstName,
+      ...teamEmailContext,
     }).catch((emailError) => logger.warn('Team acceptance email failed:', emailError.message));
+
+    if (membership.invitedBy) {
+      const inviter = await User.findById(membership.invitedBy);
+      if (inviter?.email) {
+        emailService.sendTeamAcceptedAdminEmail(inviter.email, {
+          adminName: `${inviter.firstName || ''} ${inviter.lastName || ''}`.trim(),
+          teammateName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+          teammateEmail: user.email,
+          ...teamEmailContext,
+        }).catch((emailError) => logger.warn('Admin acceptance email failed:', emailError.message));
+      }
+    }
 
     res.json({ success: true, email: user.email, message: 'Invitation accepted' });
   } catch (error) {

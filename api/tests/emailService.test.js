@@ -64,6 +64,34 @@ test('Resend API errors are surfaced to callers', async () => {
   );
 });
 
+test('Admin receives team acceptance email with teammate details', async () => {
+  let call;
+  const service = new EmailService({
+    email: resendEmailConfig,
+    appUrl: 'https://app.example.com',
+    fetchImpl: async (url, options) => {
+      call = { url, options };
+      return { ok: true, status: 200, json: async () => ({ id: 'admin-team-id' }) };
+    },
+  });
+
+  const result = await service.sendTeamAcceptedAdminEmail('admin@example.com', {
+    adminName: 'Sam Owner',
+    businessName: 'Acme Ltd',
+    teammateName: 'Alex Morgan',
+    teammateEmail: 'alex@example.com',
+    role: 'agent',
+    department: 'support',
+  });
+  const body = JSON.parse(call.options.body);
+
+  assert.equal(result.id, 'admin-team-id');
+  assert.match(body.subject, /Alex Morgan joined Acme Ltd/);
+  assert.match(body.text, /alex@example\.com/);
+  assert.match(body.text, /as agent in support/);
+  assert.match(body.html, /dashboard\/team/);
+});
+
 test('Team acceptance email includes role, department, and dashboard link', async () => {
   let call;
   const service = new EmailService({
