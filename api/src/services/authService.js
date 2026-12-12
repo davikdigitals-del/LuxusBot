@@ -87,6 +87,9 @@ class AuthService {
     user.preferences.defaultBusinessId = business._id;
     await user.save();
 
+    emailService.sendWelcomeEmail(normalizedEmail, cleanFirstName, cleanBusinessName)
+      .catch((error) => logger.warn(`Free-account welcome email failed for ${normalizedEmail}: ${error.message}`));
+
     logger.info(`Free account created: ${user.email}`);
     return { user, business };
   }

@@ -8,6 +8,7 @@ import { authLimiters } from '../middleware/rateLimit.js';
 import logger from '../utils/logger.js';
 import { sha256 } from '../utils/crypto.js';
 import config from '../config/index.js';
+import emailService from '../services/emailService.js';
 
 const router = express.Router();
 
@@ -109,6 +110,14 @@ router.post('/accept-invitation', authLimiters.password, optionalAuth, async (re
     membership.invitationExpiresAt = undefined;
     membership.inviteRequiresPassword = false;
     await user.save();
+
+    const business = await Business.findById(matchedMembership.businessId).select('name');
+    emailService.sendTeamWelcomeEmail(user.email, {
+      firstName: user.firstName,
+      businessName: business?.name || 'Luxus Bot',
+      role: membership.role,
+      department: membership.departments[0] || '',
+    }).catch((emailError) => logger.warn('Team acceptance email failed:', emailError.message));
 
     res.json({ success: true, email: user.email, message: 'Invitation accepted' });
   } catch (error) {

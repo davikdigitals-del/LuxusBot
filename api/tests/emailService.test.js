@@ -64,6 +64,51 @@ test('Resend API errors are surfaced to callers', async () => {
   );
 });
 
+test('Team acceptance email includes role, department, and dashboard link', async () => {
+  let call;
+  const service = new EmailService({
+    email: resendEmailConfig,
+    appUrl: 'https://app.example.com',
+    fetchImpl: async (url, options) => {
+      call = { url, options };
+      return { ok: true, status: 200, json: async () => ({ id: 'team-welcome-id' }) };
+    },
+  });
+
+  const result = await service.sendTeamWelcomeEmail('teammate@example.com', {
+    firstName: 'Alex',
+    businessName: 'Acme Ltd',
+    role: 'agent',
+    department: 'support',
+  });
+  const body = JSON.parse(call.options.body);
+
+  assert.equal(result.id, 'team-welcome-id');
+  assert.match(body.subject, /Welcome to Acme Ltd/);
+  assert.match(body.text, /as agent in support/);
+  assert.match(body.html, /https:\/\/app\.example\.com\/dashboard/);
+});
+
+test('Welcome email includes the workspace dashboard link', async () => {
+  let call;
+  const service = new EmailService({
+    email: resendEmailConfig,
+    appUrl: 'https://app.example.com',
+    fetchImpl: async (url, options) => {
+      call = { url, options };
+      return { ok: true, status: 200, json: async () => ({ id: 'welcome-message-id' }) };
+    },
+  });
+
+  const result = await service.sendWelcomeEmail('person@example.com', 'Taylor', 'Acme Ltd');
+  const body = JSON.parse(call.options.body);
+
+  assert.equal(result.id, 'welcome-message-id');
+  assert.match(body.subject, /Welcome to your workspace/);
+  assert.match(body.text, /https:\/\/app\.example\.com\/dashboard/);
+  assert.match(body.html, /https:\/\/app\.example\.com\/dashboard/);
+});
+
 test('Gmail API sends mail via OAuth HTTPS and preserves plain-text and HTML bodies', async () => {
   const calls = [];
   const service = new EmailService({

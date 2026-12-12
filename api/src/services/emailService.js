@@ -349,6 +349,27 @@ class EmailService {
   }
 
   /**
+   * Confirm that a teammate accepted a workspace invitation.
+   */
+  async sendTeamWelcomeEmail(email, { firstName, businessName, role, department }) {
+    const dashboardUrl = `${this.appUrl.replace(/\/+$/, '')}/dashboard`;
+    const subject = `Luxus Bot | Welcome to ${businessName}`;
+    const safeName = escapeHtml(firstName || 'Teammate');
+    const safeBusiness = escapeHtml(businessName);
+    const safeRole = escapeHtml(role);
+    const safeDepartment = department ? ` in the <strong>${escapeHtml(department)}</strong> department` : '';
+    const html = this.renderBrandedEmail({
+      preheader: `You joined ${businessName} on Luxus Bot.`,
+      title: `You're in, ${safeName}!`,
+      body: `<p style="margin:0">Your invitation was accepted. You can now access <strong>${safeBusiness}</strong> as <strong>${safeRole}</strong>${safeDepartment}.</p>`,
+      button: { label: 'Open dashboard', url: dashboardUrl },
+      footerNote: 'If you did not expect this invitation, contact your workspace owner or Luxus Bot support.',
+    });
+    const text = `You joined ${businessName} as ${role}${department ? ` in ${department}` : ''}. Open your dashboard: ${dashboardUrl}`;
+    return this.sendEmail(email, subject, html, text);
+  }
+
+  /**
    * Send welcome email after onboarding
    */
   async sendWelcomeEmail(email, firstName, businessName) {

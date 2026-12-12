@@ -4,7 +4,7 @@ import { authLimiters } from '../middleware/rateLimit.js';
 import logger from '../utils/logger.js';
 
 const router = express.Router();
-const TOPICS = ['General questions and support', 'Enterprise and custom plans', 'Other'];
+const TOPICS = ['General questions and support', 'Account issues', 'Enterprise and custom plans', 'Other'];
 
 router.post('/', authLimiters.contact, async (req, res) => {
   const { name, email, topic, message, website } = req.body || {};

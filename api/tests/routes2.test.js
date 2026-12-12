@@ -98,6 +98,32 @@ before(() => {
 
 beforeEach(() => { db.users.clear(); db.businesses.clear(); });
 
+// ------------------------------------------------------------------ Public support
+
+test('contact form accepts account-issue reports and submits them for email delivery', async () => {
+  const emailService = (await import('../src/services/emailService.js')).default;
+  const originalSendContactFormEmail = emailService.sendContactFormEmail;
+  let issue;
+  emailService.sendContactFormEmail = async (payload) => {
+    issue = payload;
+    return { id: 'support-message' };
+  };
+
+  try {
+    const result = await request(app).post('/api/contact').send({
+      name: 'Taylor',
+      email: 'taylor@example.com',
+      topic: 'Account issues',
+      message: 'I cannot sign in to my account.',
+    });
+    assert.equal(result.status, 200);
+    assert.equal(issue.topic, 'Account issues');
+    assert.match(issue.message, /cannot sign in/);
+  } finally {
+    emailService.sendContactFormEmail = originalSendContactFormEmail;
+  }
+});
+
 // ------------------------------------------------------------------ API keys
 
 test('API keys: free and paid plans can create keys, raw key shown once', async () => {
