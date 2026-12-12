@@ -80,7 +80,11 @@ test('models export Business and Contact; Contact needs phone, not email/passwor
   assert.equal(c.validateSync(), undefined);
 });
 
-test('/health works and unknown routes 404 as JSON', async () => {
+test('API root and /health work; unknown routes 404 as JSON', async () => {
+  const root = await request(app).get('/');
+  assert.equal(root.status, 200);
+  assert.equal(root.body.success, true);
+  assert.equal(root.body.health, '/health');
   assert.equal((await request(app).get('/health')).status, 200);
   const r = await request(app).get('/nope');
   assert.equal(r.status, 404);

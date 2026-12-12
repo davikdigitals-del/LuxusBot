@@ -44,6 +44,16 @@ export function createApp() {
     next();
   });
 
+  app.get('/', (req, res) => {
+    res.json({
+      success: true,
+      service: config.app_name,
+      status: 'running',
+      health: '/health',
+      api: '/api',
+    });
+  });
+
   app.get('/health', (req, res) => {
     res.json({
       status: 'ok',
