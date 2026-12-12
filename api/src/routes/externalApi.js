@@ -11,6 +11,15 @@ const CATEGORIES = ['general', 'products', 'pricing', 'policies', 'faq', 'suppor
 
 router.use(authenticateApiKey);
 
+router.get('/check', (req, res) => {
+  res.json({
+    success: true,
+    authenticated: true,
+    keyId: req.apiKeyId,
+    permissions: req.apiKeyPermissions,
+  });
+});
+
 router.get('/conversations', requireApiKeyPermission('conversations:read'), async (req, res) => {
   try {
     const { status, handoff } = req.query;

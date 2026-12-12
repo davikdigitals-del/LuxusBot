@@ -178,6 +178,32 @@ test('profile settings: authenticated user can update name and phone but not ema
   assert.equal(rejectedEmail.status, 400);
 });
 
+test('External API: /api/v1/check validates keys without requiring an endpoint permission', async () => {
+  const business = makeBusiness({
+    subscription: { plan: 'pro', status: 'active', currentPeriodEnd: new Date(Date.now() + 864e5) },
+  });
+  const owner = makeUser([[business, 'owner']]);
+  const key = await request(app)
+    .post(`/api/business/${business._id}/api-keys`)
+    .set(bearer(owner))
+    .send({ name: 'Verification test', permissions: ['conversations:read'] });
+
+  assert.equal(key.status, 201);
+  assert.equal((await request(app).get('/api/v1/check')).status, 401);
+
+  const checked = await request(app)
+    .get('/api/v1/check')
+    .set('x-api-key', key.body.apiKey);
+  assert.equal(checked.status, 200);
+  assert.equal(checked.body.success, true);
+  assert.equal(checked.body.authenticated, true);
+  assert.deepEqual(checked.body.permissions, ['conversations:read']);
+
+  assert.equal((await request(app)
+    .get('/api/v1/check')
+    .set('x-api-key', 'lx_live_invalid')).status, 401);
+});
+
 test('External API: API keys enforce permissions and scope knowledge writes to their business', async () => {
   const business = makeBusiness({
     subscription: { plan: 'pro', status: 'active', currentPeriodEnd: new Date(Date.now() + 864e5) },
